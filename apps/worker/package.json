@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@swu-tcc/core": "*",
-    "hono": "^4.13.23"
+    "hono": "^5.0.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.2",
