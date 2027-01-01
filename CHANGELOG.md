@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.3](https://github.com/wavemoran/swu-tcc/compare/v1.2.2...v1.2.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* Sample lower tables for stable ID odds, add top tables draw test ([#46](https://github.com/wavemoran/swu-tcc/issues/46)) ([bcb72a9](https://github.com/wavemoran/swu-tcc/commit/bcb72a9cf2e9eb9281d9b6dbbd24536dabfcaed3))
+
 ## [1.2.2](https://github.com/wavemoran/swu-tcc/compare/v1.2.1...v1.2.2) (2027-01-01)
 
 
