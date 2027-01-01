@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { analyze, analyzePasted, computeStandings } from '../src/index.ts';
 import type { Analysis, Match, MatchResult, Outcome, Scenario, Tournament } from '../src/index.ts';
 import { EVENT_FIXTURES, eventFixture, loadTournament, truncated } from './helpers.ts';
@@ -85,11 +85,17 @@ describe('Dallas (479037): a draw that missed the cut', () => {
     for (const rank of [1, 2, 3]) expect(draw(d.posted, d.byRank(rank)).certainty).toBe('certain');
   });
 
-  it('gives the same odds whatever the seed (lower tables move tiebreakers, so they must be sampled many times)', () => {
-    for (const rank of [6, 7, 8, 9, 10]) {
-      const p = SEEDS.map((seed) => draw(d.posted, d.byRank(rank), seed).probability);
-      expect(Math.max(...p) - Math.min(...p), `seed ${rank}: ${p.join(' ')}`).toBeLessThan(0.07);
-    }
+  // Ten full analyses per rank, so each rank is its own test: all fifty in one timed out on CI.
+  describe.each([6, 7, 8, 9, 10])('draw odds for the player seeded %i', (rank) => {
+    let p: number[] = [];
+    beforeAll(() => {
+      p = SEEDS.map((seed) => draw(d.posted, d.byRank(rank), seed).probability);
+    });
+
+    it('are the same whatever the random seed (lower tables move tiebreakers, so they must be sampled many times)', () => {
+      expect(p).toHaveLength(SEEDS.length);
+      expect(Math.max(...p) - Math.min(...p), p.join(' ')).toBeLessThan(0.07);
+    });
   });
 
   it('if table 4 plays to a result, table 3 can draw in, but it is proven only once the player on 10 points has lost', () => {
