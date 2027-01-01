@@ -1,6 +1,6 @@
 {
   "name": "swu-tcc",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "license": "MIT",
   "description": "Star Wars Unlimited Top Cut Calculator: can I intentionally draw and still make top cut?",
@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
-    "typescript": "^7.1.2",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   },
   "allowScripts": {
