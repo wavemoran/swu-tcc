@@ -1,4 +1,4 @@
-import type { Analysis, AnalysisOptions, Outcome, Scenario, Status, StandingRow, Tournament, Match } from './contract.ts';
+import type { Analysis, AnalysisOptions, Outcome, Scenario, ScenarioStatus, Status, StandingRow, Tournament, Match } from './contract.ts';
 import { buildModel, copyLite, newLite, type Lite, type Model } from './ledger.ts';
 import { pairByStandings, pairRandom, type PairCtx } from './pairing.ts';
 import { mulberry32 } from './rng.ts';
@@ -20,19 +20,20 @@ export const OUT_THRESHOLD = 0.1;
 
 /**
  * The one place the status threshold rule lives. Status of a single scenario:
- * proven in is LOCKED, proven out is OUT, otherwise by probability (a scenario
- * that includes a draw and clears the bar is ID SAFE, any other is WIN & IN).
+ * proven in is LOCKED, proven out is OUT, otherwise by probability. Above the
+ * bar the label names the result: LOSE & IN if the path includes a loss, ID SAFE
+ * if it includes a draw, else WIN & IN.
  */
 export function scenarioStatus(
   s: Pick<Scenario, 'outcomes' | 'probability' | 'certainty'>,
   idSafeThreshold: number = ID_SAFE_THRESHOLD,
-): Status {
+): ScenarioStatus {
   if (s.certainty === 'certain') return 'locked';
   if (s.certainty === 'impossible') return 'out';
-  if (s.outcomes.includes('draw')) {
-    if (s.probability >= idSafeThreshold) return 'id-safe';
-  } else if (s.probability >= WIN_AND_IN_THRESHOLD) {
-    return 'win-and-in';
+  const draws = s.outcomes.includes('draw');
+  if (s.probability >= (draws ? idSafeThreshold : WIN_AND_IN_THRESHOLD)) {
+    if (s.outcomes.includes('loss')) return 'lose-and-in';
+    return draws ? 'id-safe' : 'win-and-in';
   }
   if (s.probability >= OUT_THRESHOLD) return 'bubble';
   return 'out';
@@ -41,8 +42,15 @@ export function scenarioStatus(
 /** Exhaustive enumeration limits for the final round. */
 const MAX_ENUM_TABLES = 10;
 const MAX_LEAVES = 59049; // 3^10
-const RESAMPLE_EVERY = 256;
+const RESAMPLE_EVERY = 16;
 const MIN_EVALS = 64;
+/**
+ * Fewest random draws of the tables that are not enumerated. Those tables
+ * cannot pass the focus on points, but they set everyone's OMW and OGW, so a
+ * tiebreaker race needs many draws of them. (Until the Dallas fixture, 479037,
+ * small enumerations drew them once and the odds swung with the seed.)
+ */
+const MIN_REST_SAMPLES = 1000;
 /** Never report an unproven probability as exactly 0 or 1. */
 const EDGE = 0.001;
 
@@ -53,6 +61,13 @@ interface PathResult {
   best: number;
   worst: number;
   evals: number;
+  /** Other tables fixed as IDs (the `ifTopTablesDraw` run only). */
+  drawn?: number;
+}
+
+/** The assumption line behind `Analysis.ifTopTablesDraw`. */
+export function topTablesNote(tables: number, topCut: number): string {
+  return `"If the other top ${topCut} tables draw" fixes an ID at the ${tables === 1 ? 'other unfinished table' : `${tables} other unfinished tables`} where both players are in the top ${topCut} now and could stay there on points. Every other table plays to a win.`;
 }
 
 function clampEstimate(p: number): number {
@@ -152,6 +167,7 @@ export function analyze(t: Tournament, options: AnalysisOptions): Analysis {
   // --- trivial cases ----------------------------------------------------------
   const results: PathResult[] = [];
   let nextOpponent: Analysis['nextOpponent'] = null;
+  let ifTopTablesDraw: Analysis['ifTopTablesDraw'] = null;
   let methodKind: Analysis['method']['kind'] = 'exhaustive';
   let samples = 0;
 
@@ -179,6 +195,14 @@ export function analyze(t: Tournament, options: AnalysisOptions): Analysis {
     samples = results.reduce((s, r) => s + r.evals, 0);
     nextOpponent = fin.opponentInfo();
     assumptions.push(...fin.assumptions());
+    // Last, so its random draws do not shift the scenarios above.
+    if (results.some((r) => r.outcomes[0] === 'draw' && r.certainty === 'estimated')) {
+      const all = fin.runPath('draw', true);
+      if (all.drawn) {
+        ifTopTablesDraw = { probability: all.prob, certainty: all.certainty, tables: all.drawn };
+        assumptions.push(topTablesNote(all.drawn, topCut));
+      }
+    }
   } else {
     methodKind = 'monte-carlo';
     const per = Math.max(300, Math.floor(sims / Math.pow(3, enumRounds)));
@@ -239,6 +263,7 @@ export function analyze(t: Tournament, options: AnalysisOptions): Analysis {
     roundsRemaining: remaining,
     nextOpponent,
     scenarios,
+    ifTopTablesDraw,
     verdict,
     assumptions,
     method: { kind: methodKind, samples, seed },
@@ -478,8 +503,10 @@ class FinalRound {
     return out;
   }
 
-  runPath(outcome: Outcome): PathResult {
+  /** One result for the focus. `topDraw` also fixes an ID at every other table inside the cut, and no others. */
+  runPath(outcome: Outcome, topDraw = false): PathResult {
     const { m, focus, topCut } = this;
+    let pending = this.pending;
     const W = newLite(m.n);
     copyLite(W, this.L1);
     let pathOutcome: Outcome = outcome;
@@ -499,21 +526,32 @@ class FinalRound {
       partner[tb.b] = tb.a;
     }
     const safety = new IdSafety(m, W, partner, topCut);
+    let drawn = 0;
+    if (topDraw) {
+      let above = 0;
+      const inside = new Uint8Array(m.n);
+      for (const p of sortedOrder(m, m.base)) if (m.dropped[p] === 0 && above++ < topCut) inside[p] = 1;
+      // All judged before any result is applied.
+      const able = pending.map((tb) => inside[tb.a] === 1 && inside[tb.b] === 1 && safety.safe(tb.a, tb.b));
+      for (const [i, tb] of pending.entries()) if (able[i]) liteOutcome(m, W, tb.a, tb.b, ID, true);
+      pending = pending.filter((_, i) => !able[i]);
+      drawn = this.pending.length - pending.length;
+    }
 
     // Relevance: could either player end at or above the focus's points?
     const rel: number[] = [];
     const rest: number[] = [];
-    this.pending.forEach((tb, i) => {
+    pending.forEach((tb, i) => {
       if (m.dropped[tb.a] === 1 && m.dropped[tb.b] === 1) rest.push(i);
       else if (W.mp[tb.a]! + m.win >= F || W.mp[tb.b]! + m.win >= F) rel.push(i);
       else rest.push(i);
     });
     rel.sort((x, y) => {
-      const tx = this.pending[x]!;
-      const ty = this.pending[y]!;
+      const tx = pending[x]!;
+      const ty = pending[y]!;
       return Math.max(W.mp[ty.a]!, W.mp[ty.b]!) - Math.max(W.mp[tx.a]!, W.mp[tx.b]!);
     });
-    const idOk = this.pending.map((tb) => this.idRate > 0 && safety.safe(tb.a, tb.b));
+    const idOk = pending.map((tb) => !topDraw && this.idRate > 0 && safety.safe(tb.a, tb.b));
     const enumIdx: number[] = [];
     let leaves = 1;
     for (const i of rel) {
@@ -526,11 +564,11 @@ class FinalRound {
       leaves *= k;
     }
     const nE = enumIdx.length;
-    const eA = enumIdx.map((i) => this.pending[i]!.a);
-    const eB = enumIdx.map((i) => this.pending[i]!.b);
+    const eA = enumIdx.map((i) => pending[i]!.a);
+    const eB = enumIdx.map((i) => pending[i]!.b);
     const eK = enumIdx.map((i) => (idOk[i] ? 3 : 2));
     const eP = enumIdx.map((i) => {
-      const p = this.pending[i]!;
+      const p = pending[i]!;
       void p;
       return idOk[i]
         ? [(1 - this.idRate) * this.pw, (1 - this.idRate) * (1 - this.pw), this.idRate]
@@ -538,14 +576,17 @@ class FinalRound {
     });
 
     // Certainty by points alone (sound; independent of tiebreakers and sampling).
-    const { possible, above } = this.bounds(W, F);
-    const proofIn = possible < topCut;
-    const proofOut = above >= topCut;
+    const { possible, above } = this.bounds(W, F, pending);
+    // Fixing other tables leans on the pairings, so with predicted ones it proves nothing.
+    const provable = !(topDraw && this.predicted);
+    const proofIn = provable && possible < topCut;
+    const proofOut = provable && above >= topCut;
 
     const snapshot = newLite(m.n);
     copyLite(snapshot, W);
     const extra = [this.oppFinal];
-    const passes = Math.max(1, Math.ceil(MIN_EVALS / leaves));
+    const restPasses = rest.length > 0 ? Math.ceil(MIN_REST_SAMPLES / Math.ceil(leaves / RESAMPLE_EVERY)) : 1;
+    const passes = Math.max(1, Math.ceil(MIN_EVALS / leaves), restPasses);
     const digit = new Int32Array(nE);
     const shortWin = new Uint8Array(nE);
     const applied = new Int32Array(nE).fill(-1);
@@ -558,7 +599,7 @@ class FinalRound {
     const sampleRest = () => {
       copyLite(W, snapshot);
       for (const i of rest) {
-        const tb = this.pending[i]!;
+        const tb = pending[i]!;
         const r = this.rng();
         let o: number;
         if (idOk[i] && r < this.idRate) o = ID;
@@ -622,9 +663,9 @@ class FinalRound {
     }
     const prob = pIn / passes;
     const outcomes: Outcome[] = [outcome];
-    if (proofIn) return { outcomes, prob: 1, certainty: 'certain', best, worst, evals };
-    if (proofOut) return { outcomes, prob: 0, certainty: 'impossible', best, worst, evals };
-    return { outcomes, prob: clampEstimate(prob), certainty: 'estimated', best, worst, evals };
+    if (proofIn) return { outcomes, prob: 1, certainty: 'certain', best, worst, evals, drawn };
+    if (proofOut) return { outcomes, prob: 0, certainty: 'impossible', best, worst, evals, drawn };
+    return { outcomes, prob: clampEstimate(prob), certainty: 'estimated', best, worst, evals, drawn };
   }
 
   /**
@@ -633,8 +674,8 @@ class FinalRound {
    * finish strictly above. With posted pairings each table is considered as a
    * unit; with predicted ones every unplayed player is independent.
    */
-  private bounds(W: Lite, F: number): { possible: number; above: number } {
-    const { m, pending, predicted } = this;
+  private bounds(W: Lite, F: number, pending: Table[]): { possible: number; above: number } {
+    const { m, predicted } = this;
     const inPending = new Uint8Array(m.n);
     let possible = 0;
     let above = 0;

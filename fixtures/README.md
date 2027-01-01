@@ -24,6 +24,26 @@ Captured with `tools/capture-melee-site.sh [--page-only] <id>...` (polite, one r
 | 504989 | PQ Villepinte, FR | 70 | 7 | 8 | |
 | 498211 | SQ Baltimore, US | 484 | 12 | 8 | `tournament.html` only (Day 2 event, out of scope). Used to test page parsing and the "Not modeled" assumption. |
 
+## Transcribed events (`fixtures/events/<id>.json`)
+
+Two events where intentional draws decided the cut, from a community discussion
+of IDs (December 2026). They were read off the public tournament page, not
+captured with the script, so they are **not** raw Melee responses and live
+outside `fixtures/melee/`. Each file holds every Swiss result, and Melee's own
+standings (order, points, OMW%, TGW%, OGW%) after the last two rounds, which
+the tests reproduce exactly.
+
+| Id | Event | Players | Swiss | Cut | Notes |
+|---|---|---|---|---|---|
+| 479037 | PQ Dallas, US | 53 | 6 | 8 | Tables 1 to 4 ID'd, table 5 played: five players on 13 points for four seats. The 7th seed drew and finished 9th. |
+| 476076 | PQ Aloha, US | 51 | 6 | 8 | Limited format. Tables 1 to 4 ID'd too, but the last 4-1 player lost at table 5, so all eight made it. |
+
+Players are numbers from 1, in the order of their Melee ids; no names or Melee
+ids were saved. The page does not show who dropped, so the loader treats
+players with no final-round match as dropped. To replace one with a raw
+capture, run `tools/capture-melee-site.sh <id>` and the pseudonymizer, then move
+the id from `EVENT_FIXTURES` to `FULL_FIXTURES` in `packages/core/test/helpers.ts`.
+
 ## Pseudonymization
 
 Fixtures hold no personal data. After every capture, run

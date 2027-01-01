@@ -2,16 +2,16 @@
 
 ## Recommendation
 
-**Ship paste mode for final-round ID decisions, with the warnings below.** Across 8 real events (103 players near the cut, 4 input shapes, 3 tiebreaker models) the one claim that must never be wrong was never wrong: every `certain` and `impossible` scenario was right (0 errors among 113 to 189 proven scenarios per input shape, checked against the real result and against all three counterfactual results). The dangerous error, "pasted mode says the draw is safe (>= 90%) but a draw would have missed the cut", happened 0 times for model A, 0 to 1 for model C (the default) and 2 for model B; the full-data engine had 0. Nobody who actually drew was hurt by any variant.
+**Ship paste mode for final-round ID decisions, with the warnings below.** Across 10 real events (129 players near the cut, 4 input shapes, 3 tiebreaker models) the one claim that must never be wrong was never wrong: every `certain` and `impossible` scenario was right (0 errors among 133 to 228 proven scenarios per input shape, checked against the real result and against all three counterfactual results). The dangerous error, "pasted mode says the draw is safe (>= 90%) but a draw would have missed the cut", happened once for model A, 2 to 3 times for model C (the default) and 3 times for model B; the full-data engine had 0. One of those players really did draw and miss: the 7th seed in Dallas (479037). Models A and B put that draw at over 99%. Model C put it at 93% to 94%, which the 95% bar below shows as BUBBLE.
 
-**Default model: C** (players tied on points are ordered by current rank with a coin-flip margin). Brier scores, counterfactual, all scenarios / draw scenario only, posted pairings: full data 0.0289 / 0.0428; A 0.0426 / 0.0483; B 0.0300 / 0.0553; C 0.0451 / 0.0444. B is the best calibrated overall and nearly matches full data on win and loss scenarios, but it is overconfident on the draw scenario (two 93% safe calls where full data said 70 to 77%, one of them a player who then missed the cut). C is the only pasted model whose draw scenario is about as well calibrated as full data (0.0444 vs 0.0428 posted; 0.0515 vs 0.0439 predicted), and the draw scenario is the number that matters for an ID. A is safe but the least sharp. The differences between models rest on a handful of players; re-measure when more events are captured. B stays available as `variant: 'B'` if the UI wants a sharper win/loss number.
+**Default model: C** (players tied on points are ordered by current rank with a coin-flip margin). Brier scores, counterfactual, all scenarios / draw scenario only, posted pairings: full data 0.0322 / 0.0532; A 0.0488 / 0.0580; B 0.0325 / 0.0637; C 0.0473 / 0.0570. B is the best calibrated overall and nearly matches full data on win and loss scenarios, but it is overconfident on the draw scenario (two 93% safe calls where full data said 68% to 74%, one of them a player who then missed the cut, and over 99% for the Dallas player who drew and missed). With posted pairings C has the best draw scenario of the three (0.0570 vs 0.0532 for full data), and it is the only one that never clears 95% on a draw that misses; the draw scenario is the number that matters for an ID. A also cleared 99% on the Dallas draw. The differences between models rest on a handful of players; re-measure when more events are captured. B stays available as `variant: 'B'` if the UI wants a sharper win/loss number.
 
-**Accuracy lost versus full data.** For the default model, verdict status matches full mode on 91% (posted) and 87% (predicted) of the three scenarios per player; the mean absolute probability difference on the draw scenario is 0.027 (posted) and 0.031 (predicted), and about 0.05 to 0.06 on win and loss. The game record column makes almost no difference (it only moves GW), so do not require it. Posted pairings help: 124 vs 76 scenarios become provable from points, and the rematch-avoidance error disappears. Ask for them when the player can paste them.
+**Accuracy lost versus full data.** For the default model, verdict status matches full mode on 92% (posted) and 89% (predicted) of the three scenarios per player; the mean absolute probability difference on the draw scenario is 0.022 (posted) and 0.026 (predicted), and about 0.04 to 0.06 on win and loss. The game record column makes almost no difference (it only moves GW), so do not require it. Posted pairings help: 149 vs 82 scenarios are proven certain from points, and the rematch-avoidance error disappears. Ask for them when the player can paste them.
 
 **Warn in the UI when:**
 
 1. The draw scenario is not `certain`, that is, it depends on tiebreakers. Every wrong call in the backtest was of this kind.
-2. The draw scenario is estimated and below 95%. In the backtest every estimated draw at 95% or more was right (45 for C), while every dangerous call was between 92% and 94%. The engine enforces this: in paste mode an estimated draw needs 0.95 (`PASTED_ID_SAFE_THRESHOLD`) to be ID SAFE, and 90% to 95% comes out as BUBBLE; a backtest assertion checks that the default variant makes no dangerous call at that bar.
+2. The draw scenario is estimated and below 95%. In the backtest every estimated draw at 95% or more was right for C (65 of them), while every dangerous call was between 92% and 94%. The engine enforces this: in paste mode an estimated draw needs 0.95 (`PASTED_ID_SAFE_THRESHOLD`) to be ID SAFE, and 90% to 95% comes out as BUBBLE; a backtest assertion checks that the default variant makes no dangerous call at that bar.
 3. Pairings are predicted rather than posted (rematch avoidance cannot be modeled, so a table that decides the cut may differ).
 4. More than one round remains: the numbers are a rough points-only estimate and the UI should say to paste again before the final round.
 
@@ -21,11 +21,11 @@
 
 ## Method
 
-Generated by `packages/core/test/backtest-pasted.test.ts` (`BACKTEST_WRITE=1 npx vitest run test/backtest-pasted.test.ts` in `packages/core`). Each of the 8 full fixtures is rewound to the end of the second-to-last Swiss round and reduced to what a player could copy from Melee's standings page: rank, name, points, match record, game record, OMW, GW, OGW (rounded to 2 decimal places of a percent, as displayed) and dropped status (as of that round, with the same un-drop logic as `backtest.test.ts`). Four input shapes are tried: final pairings **predicted** (no `nextRound`) or **posted** (`nextRound` taken from the real final-round matches, no results), each with and without the game record column.
+Generated by `packages/core/test/backtest-pasted.test.ts` (`BACKTEST_WRITE=1 npx vitest run test/backtest-pasted.test.ts` in `packages/core`). Each of the 10 complete fixtures is rewound to the end of the second-to-last Swiss round and reduced to what a player could copy from Melee's standings page: rank, name, points, match record, game record, OMW, GW, OGW (rounded to 2 decimal places of a percent, as displayed) and dropped status (as of that round, with the same un-drop logic as `backtest.test.ts`). Four input shapes are tried: final pairings **predicted** (no `nextRound`) or **posted** (`nextRound` taken from the real final-round matches, no results), each with and without the game record column.
 
-The player set is the existing backtest's: within 4 ranks of the cut line plus every real final-round IDer (103 players over 8 events). Seed 20261116, 2000 simulations (the final round is enumerated, so the seed rarely matters).
+The player set is the existing backtest's: within 4 ranks of the cut line plus every real final-round IDer (129 players over 10 events). Seed 20261116, 2000 simulations (the final round is enumerated, so the seed barely matters).
 
-Truth. Two yardsticks: (1) **actual**: the probability of the scenario matching what the player really did, against whether they finished in the cut per Melee; (2) **counterfactual**: for all three scenarios of each player, the final standings recomputed by the full engine with the player's match replaced by a win, draw or loss and every other real result left as played. (2) triples the data and is the only way to judge the draw scenario for players who did not draw. The counterfactual reproduces the real outcome for the actual scenario in 103 of 103 players (byes excluded from the mismatch check count as matches).
+Truth. Two yardsticks: (1) **actual**: the probability of the scenario matching what the player really did, against whether they finished in the cut per Melee; (2) **counterfactual**: for all three scenarios of each player, the final standings recomputed by the full engine with the player's match replaced by a win, draw or loss and every other real result left as played. (2) triples the data and is the only way to judge the draw scenario for players who did not draw. The counterfactual reproduces the real outcome for the actual scenario in 129 of 129 players (byes excluded from the mismatch check count as matches).
 
 Tiebreaker variants (see `packages/core/src/pasted.ts`): **A** OMW/OGW frozen as pasted, GW updated from the simulated games when a game record is present; **B** A plus an estimate of how the final round moves OMW/OGW, `OMW' = (k*(OMW*n+0.5)/(n+1) + pct(q))/(k+1)`; **C** players tied on points after the round are ordered by current rank with a logistic coin-flip margin (scale 2 ranks). `certain`/`impossible` are proven from points alone in every variant.
 
@@ -33,18 +33,18 @@ Tiebreaker variants (see `packages/core/src/pasted.ts`): **A** OMW/OGW frozen as
 
 | Input | Variant | Certain | Impossible | Wrong (counterfactual, all 3 scenarios) | Wrong (actual outcome only) |
 |---|---|---|---|---|---|
-| predicted | A | 76 | 37 | 0 | 0 |
-| predicted | B | 76 | 37 | 0 | 0 |
-| predicted | C | 76 | 37 | 0 | 0 |
-| posted | A | 124 | 65 | 0 | 0 |
-| posted | B | 124 | 65 | 0 | 0 |
-| posted | C | 124 | 65 | 0 | 0 |
-| predicted, no game record | A | 76 | 37 | 0 | 0 |
-| predicted, no game record | B | 76 | 37 | 0 | 0 |
-| predicted, no game record | C | 76 | 37 | 0 | 0 |
-| posted, no game record | A | 124 | 65 | 0 | 0 |
-| posted, no game record | B | 124 | 65 | 0 | 0 |
-| posted, no game record | C | 124 | 65 | 0 | 0 |
+| predicted | A | 82 | 51 | 0 | 0 |
+| predicted | B | 82 | 51 | 0 | 0 |
+| predicted | C | 82 | 51 | 0 | 0 |
+| posted | A | 149 | 79 | 0 | 0 |
+| posted | B | 149 | 79 | 0 | 0 |
+| posted | C | 149 | 79 | 0 | 0 |
+| predicted, no game record | A | 82 | 51 | 0 | 0 |
+| predicted, no game record | B | 82 | 51 | 0 | 0 |
+| predicted, no game record | C | 82 | 51 | 0 | 0 |
+| posted, no game record | A | 149 | 79 | 0 | 0 |
+| posted, no game record | B | 149 | 79 | 0 | 0 |
+| posted, no game record | C | 149 | 79 | 0 | 0 |
 
 ## Calibration
 
@@ -52,97 +52,97 @@ Brier score (lower is better; 0.25 is a coin flip). "Actual" has one scenario pe
 
 | Input | Variant | Brier, actual | Brier, counterfactual | Draw scenario only, counterfactual |
 |---|---|---|---|---|
-| full data, predicted | n/a | 0.0082 | 0.0290 | 0.0439 |
-| full data, posted | n/a | 0.0117 | 0.0289 | 0.0428 |
-| pasted, predicted | A | 0.0223 | 0.0506 | 0.0527 |
-| pasted, predicted | B | 0.0088 | 0.0361 | 0.0554 |
-| pasted, predicted | C | 0.0277 | 0.0495 | 0.0515 |
-| pasted, posted | A | 0.0208 | 0.0426 | 0.0483 |
-| pasted, posted | B | 0.0066 | 0.0300 | 0.0553 |
-| pasted, posted | C | 0.0259 | 0.0451 | 0.0444 |
-| pasted, predicted, no game record | A | 0.0226 | 0.0500 | 0.0527 |
-| pasted, predicted, no game record | B | 0.0099 | 0.0365 | 0.0554 |
-| pasted, predicted, no game record | C | 0.0277 | 0.0495 | 0.0515 |
-| pasted, posted, no game record | A | 0.0209 | 0.0418 | 0.0483 |
-| pasted, posted, no game record | B | 0.0070 | 0.0312 | 0.0553 |
-| pasted, posted, no game record | C | 0.0259 | 0.0451 | 0.0444 |
+| full data, predicted | n/a | 0.0149 | 0.0318 | 0.0520 |
+| full data, posted | n/a | 0.0149 | 0.0322 | 0.0532 |
+| pasted, predicted | A | 0.0294 | 0.0553 | 0.0617 |
+| pasted, predicted | B | 0.0154 | 0.0376 | 0.0645 |
+| pasted, predicted | C | 0.0293 | 0.0508 | 0.0628 |
+| pasted, posted | A | 0.0282 | 0.0488 | 0.0580 |
+| pasted, posted | B | 0.0134 | 0.0325 | 0.0637 |
+| pasted, posted | C | 0.0277 | 0.0473 | 0.0570 |
+| pasted, predicted, no game record | A | 0.0297 | 0.0549 | 0.0616 |
+| pasted, predicted, no game record | B | 0.0161 | 0.0380 | 0.0645 |
+| pasted, predicted, no game record | C | 0.0293 | 0.0508 | 0.0628 |
+| pasted, posted, no game record | A | 0.0283 | 0.0482 | 0.0580 |
+| pasted, posted, no game record | B | 0.0138 | 0.0335 | 0.0637 |
+| pasted, posted, no game record | C | 0.0277 | 0.0473 | 0.0570 |
 
 ### Reliability, pasted predicted, variant A (counterfactual, all scenarios)
 
 | Predicted | Scenarios | Mean predicted | Made the cut |
 |---|---|---|---|
-| 0% to 10% | 120 | 0.4% | 7 (5.8%) |
-| 10% to 30% | 9 | 22.2% | 1 (11.1%) |
-| 30% to 50% | 2 | 39.2% | 1 (50.0%) |
-| 50% to 70% | 8 | 50.0% | 7 (87.5%) |
-| 70% to 90% | 12 | 79.2% | 7 (58.3%) |
-| 90% to 100% | 158 | 99.9% | 156 (98.7%) |
+| 0% to 10% | 147 | 0.4% | 9 (6.1%) |
+| 10% to 30% | 13 | 21.6% | 2 (15.4%) |
+| 30% to 50% | 3 | 38.6% | 1 (33.3%) |
+| 50% to 70% | 9 | 51.4% | 7 (77.8%) |
+| 70% to 90% | 19 | 80.9% | 12 (63.2%) |
+| 90% to 100% | 196 | 99.9% | 193 (98.5%) |
 
 ### Reliability, pasted predicted, variant B (counterfactual, all scenarios)
 
 | Predicted | Scenarios | Mean predicted | Made the cut |
 |---|---|---|---|
-| 0% to 10% | 118 | 0.2% | 2 (1.7%) |
-| 10% to 30% | 5 | 15.0% | 2 (40.0%) |
-| 30% to 50% | 3 | 33.1% | 0 (0.0%) |
-| 50% to 70% | 12 | 55.2% | 9 (75.0%) |
-| 70% to 90% | 5 | 80.0% | 4 (80.0%) |
-| 90% to 100% | 166 | 99.9% | 162 (97.6%) |
+| 0% to 10% | 144 | 0.1% | 2 (1.4%) |
+| 10% to 30% | 8 | 17.0% | 2 (25.0%) |
+| 30% to 50% | 4 | 34.2% | 0 (0.0%) |
+| 50% to 70% | 14 | 54.5% | 11 (78.6%) |
+| 70% to 90% | 13 | 81.7% | 10 (76.9%) |
+| 90% to 100% | 204 | 99.9% | 199 (97.5%) |
 
 ### Reliability, pasted predicted, variant C (counterfactual, all scenarios)
 
 | Predicted | Scenarios | Mean predicted | Made the cut |
 |---|---|---|---|
-| 0% to 10% | 105 | 0.7% | 3 (2.9%) |
-| 10% to 30% | 13 | 18.2% | 1 (7.7%) |
-| 30% to 50% | 10 | 39.7% | 5 (50.0%) |
-| 50% to 70% | 11 | 60.3% | 7 (63.6%) |
-| 70% to 90% | 6 | 81.8% | 3 (50.0%) |
-| 90% to 100% | 164 | 99.5% | 160 (97.6%) |
+| 0% to 10% | 130 | 0.7% | 3 (2.3%) |
+| 10% to 30% | 17 | 18.0% | 2 (11.8%) |
+| 30% to 50% | 12 | 39.8% | 6 (50.0%) |
+| 50% to 70% | 14 | 60.3% | 9 (64.3%) |
+| 70% to 90% | 9 | 81.2% | 5 (55.6%) |
+| 90% to 100% | 205 | 99.5% | 199 (97.1%) |
 
 ### Reliability, pasted posted, variant A (counterfactual, all scenarios)
 
 | Predicted | Scenarios | Mean predicted | Made the cut |
 |---|---|---|---|
-| 0% to 10% | 116 | 0.3% | 5 (4.3%) |
-| 10% to 30% | 13 | 22.2% | 2 (15.4%) |
-| 30% to 50% | 4 | 43.2% | 3 (75.0%) |
-| 50% to 70% | 8 | 59.4% | 7 (87.5%) |
-| 70% to 90% | 10 | 78.5% | 5 (50.0%) |
-| 90% to 100% | 158 | 99.9% | 157 (99.4%) |
+| 0% to 10% | 142 | 0.3% | 7 (4.9%) |
+| 10% to 30% | 18 | 20.7% | 3 (16.7%) |
+| 30% to 50% | 5 | 42.0% | 3 (60.0%) |
+| 50% to 70% | 9 | 59.7% | 7 (77.8%) |
+| 70% to 90% | 16 | 80.1% | 9 (56.3%) |
+| 90% to 100% | 197 | 99.9% | 195 (99.0%) |
 
 ### Reliability, pasted posted, variant B (counterfactual, all scenarios)
 
 | Predicted | Scenarios | Mean predicted | Made the cut |
 |---|---|---|---|
-| 0% to 10% | 116 | 0.1% | 1 (0.9%) |
-| 10% to 30% | 8 | 20.0% | 2 (25.0%) |
-| 30% to 50% | 2 | 35.9% | 0 (0.0%) |
-| 50% to 70% | 13 | 57.5% | 10 (76.9%) |
-| 70% to 90% | 5 | 78.8% | 4 (80.0%) |
-| 90% to 100% | 165 | 99.9% | 162 (98.2%) |
+| 0% to 10% | 142 | 0.2% | 1 (0.7%) |
+| 10% to 30% | 10 | 19.5% | 2 (20.0%) |
+| 30% to 50% | 4 | 35.2% | 0 (0.0%) |
+| 50% to 70% | 15 | 56.5% | 12 (80.0%) |
+| 70% to 90% | 12 | 80.1% | 9 (75.0%) |
+| 90% to 100% | 204 | 99.9% | 200 (98.0%) |
 
 ### Reliability, pasted posted, variant C (counterfactual, all scenarios)
 
 | Predicted | Scenarios | Mean predicted | Made the cut |
 |---|---|---|---|
-| 0% to 10% | 105 | 0.6% | 2 (1.9%) |
-| 10% to 30% | 11 | 18.0% | 1 (9.1%) |
-| 30% to 50% | 13 | 40.5% | 6 (46.2%) |
-| 50% to 70% | 9 | 60.8% | 5 (55.6%) |
-| 70% to 90% | 9 | 82.5% | 5 (55.6%) |
-| 90% to 100% | 162 | 99.6% | 160 (98.8%) |
+| 0% to 10% | 130 | 0.7% | 2 (1.5%) |
+| 10% to 30% | 15 | 17.7% | 2 (13.3%) |
+| 30% to 50% | 15 | 40.5% | 7 (46.7%) |
+| 50% to 70% | 12 | 60.7% | 7 (58.3%) |
+| 70% to 90% | 12 | 81.9% | 7 (58.3%) |
+| 90% to 100% | 203 | 99.5% | 199 (98.0%) |
 
 ### Reliability, full data (counterfactual, all scenarios, both pairing modes)
 
 | Predicted | Scenarios | Mean predicted | Made the cut |
 |---|---|---|---|
-| 0% to 10% | 218 | 0.5% | 1 (0.5%) |
-| 10% to 30% | 21 | 20.2% | 1 (4.8%) |
-| 30% to 50% | 17 | 41.4% | 8 (47.1%) |
-| 50% to 70% | 25 | 60.5% | 20 (80.0%) |
-| 70% to 90% | 23 | 79.0% | 16 (69.6%) |
-| 90% to 100% | 314 | 99.6% | 312 (99.4%) |
+| 0% to 10% | 263 | 0.6% | 0 (0.0%) |
+| 10% to 30% | 32 | 19.4% | 5 (15.6%) |
+| 30% to 50% | 26 | 40.6% | 7 (26.9%) |
+| 50% to 70% | 28 | 58.9% | 24 (85.7%) |
+| 70% to 90% | 34 | 81.1% | 23 (67.6%) |
+| 90% to 100% | 391 | 99.4% | 389 (99.5%) |
 
 ## Agreement with full mode
 
@@ -150,18 +150,18 @@ Same pairing knowledge on both sides (pasted predicted vs full predicted, pasted
 
 | Input | Variant | Status match | Mean abs diff win | draw | loss |
 |---|---|---|---|---|---|
-| predicted | A | 90.3% | 0.0432 | 0.0269 | 0.0728 |
-| predicted | B | 91.9% | 0.0264 | 0.0284 | 0.0396 |
-| predicted | C | 87.4% | 0.0517 | 0.0305 | 0.0601 |
-| posted | A | 91.6% | 0.0443 | 0.0247 | 0.0634 |
-| posted | B | 94.2% | 0.0254 | 0.0267 | 0.0291 |
-| posted | C | 91.3% | 0.0492 | 0.0270 | 0.0626 |
-| predicted, no game record | A | 90.6% | 0.0407 | 0.0263 | 0.0665 |
-| predicted, no game record | B | 91.9% | 0.0264 | 0.0284 | 0.0409 |
-| predicted, no game record | C | 87.4% | 0.0517 | 0.0305 | 0.0601 |
-| posted, no game record | A | 91.9% | 0.0422 | 0.0247 | 0.0596 |
-| posted, no game record | B | 94.2% | 0.0254 | 0.0267 | 0.0268 |
-| posted, no game record | C | 91.3% | 0.0492 | 0.0270 | 0.0626 |
+| predicted | A | 86.8% | 0.0423 | 0.0256 | 0.0751 |
+| predicted | B | 89.9% | 0.0284 | 0.0233 | 0.0436 |
+| predicted | C | 89.1% | 0.0438 | 0.0255 | 0.0571 |
+| posted | A | 91.0% | 0.0401 | 0.0215 | 0.0644 |
+| posted | B | 94.6% | 0.0245 | 0.0211 | 0.0288 |
+| posted | C | 92.2% | 0.0423 | 0.0215 | 0.0522 |
+| predicted, no game record | A | 87.1% | 0.0404 | 0.0251 | 0.0701 |
+| predicted, no game record | B | 89.9% | 0.0281 | 0.0233 | 0.0453 |
+| predicted, no game record | C | 89.1% | 0.0438 | 0.0255 | 0.0571 |
+| posted, no game record | A | 91.2% | 0.0384 | 0.0215 | 0.0614 |
+| posted, no game record | B | 94.6% | 0.0241 | 0.0211 | 0.0288 |
+| posted, no game record | C | 92.2% | 0.0423 | 0.0215 | 0.0522 |
 
 ## Dangerous errors: pasted says the draw is safe (>= 90%) but a draw would have missed the cut
 
@@ -169,28 +169,36 @@ A draw scenario at 90% or more (including proven) while the counterfactual draw,
 
 | Input | Variant | Said safe | Dangerous | of which actually drew and missed | Full-data engine, same pairing mode |
 |---|---|---|---|---|---|
-| predicted | A | 50 | 0 | 0 | 0 |
-| predicted | B | 52 | 2 | 0 | 0 |
-| predicted | C | 53 | 1 | 0 | 0 |
-| posted | A | 51 | 0 | 0 | 0 |
-| posted | B | 53 | 2 | 0 | 0 |
-| posted | C | 52 | 0 | 0 | 0 |
-| predicted, no game record | A | 50 | 0 | 0 | 0 |
-| predicted, no game record | B | 52 | 2 | 0 | 0 |
-| predicted, no game record | C | 53 | 1 | 0 | 0 |
-| posted, no game record | A | 51 | 0 | 0 | 0 |
-| posted, no game record | B | 53 | 2 | 0 | 0 |
-| posted, no game record | C | 52 | 0 | 0 | 0 |
+| predicted | A | 64 | 1 | 1 | 0 |
+| predicted | B | 66 | 3 | 1 | 0 |
+| predicted | C | 69 | 3 | 1 | 0 |
+| posted | A | 65 | 1 | 1 | 0 |
+| posted | B | 67 | 3 | 1 | 0 |
+| posted | C | 68 | 2 | 1 | 0 |
+| predicted, no game record | A | 64 | 1 | 1 | 0 |
+| predicted, no game record | B | 66 | 3 | 1 | 0 |
+| predicted, no game record | C | 69 | 3 | 1 | 0 |
+| posted, no game record | A | 65 | 1 | 1 | 0 |
+| posted, no game record | B | 67 | 3 | 1 | 0 |
+| posted, no game record | C | 68 | 2 | 1 | 0 |
 
 Every dangerous case with the game record present:
 
 | Fixture | Player | Rank before | Input | Variant | Pasted draw | Full-data draw | Actually drew | Final result |
 |---|---|---|---|---|---|---|---|---|
-| 465966 | Player 011 | 6 | predicted | B | 93.8% | 71.9% | no | in |
-| 465966 | Player 053 | 7 | predicted | B | 93.8% | 71.4% | no | out |
+| 479037 | Player 039 | 7 | predicted | A | 99.9% | 86.4% | yes | out |
+| 465966 | Player 011 | 6 | predicted | B | 93.8% | 73.5% | no | in |
+| 465966 | Player 053 | 7 | predicted | B | 93.8% | 67.8% | no | out |
+| 479037 | Player 039 | 7 | predicted | B | 99.9% | 86.4% | yes | out |
 | 464438 | Player 026 | 9 | predicted | C | 92.2% | 75.0% | no | in |
-| 465966 | Player 011 | 6 | posted | B | 93.0% | 76.8% | no | in |
+| 479037 | Player 039 | 7 | predicted | C | 94.3% | 86.4% | yes | out |
+| 476076 | Player 044 | 9 | predicted | C | 94.3% | 83.9% | no | out |
+| 479037 | Player 039 | 7 | posted | A | 99.9% | 86.4% | yes | out |
+| 465966 | Player 011 | 6 | posted | B | 93.0% | 74.0% | no | in |
 | 465966 | Player 053 | 7 | posted | B | 93.0% | 70.0% | no | out |
+| 479037 | Player 039 | 7 | posted | B | 99.9% | 86.4% | yes | out |
+| 479037 | Player 039 | 7 | posted | C | 93.3% | 86.4% | yes | out |
+| 476076 | Player 044 | 9 | posted | C | 94.3% | 83.9% | no | out |
 
 ## Safe-draw threshold sensitivity
 
@@ -198,9 +206,9 @@ Pasted draw scenario at or above a threshold, split by whether points alone prov
 
 | Variant | Proven by points | Proven, wrong | Estimated >= 90% | wrong | >= 95% | wrong | >= 97% | wrong | >= 99% | wrong |
 |---|---|---|---|---|---|---|---|---|---|---|
-| A | 58 | 0 | 43 | 0 | 43 | 0 | 43 | 0 | 43 | 0 |
-| B | 58 | 0 | 47 | 4 | 43 | 0 | 43 | 0 | 43 | 0 |
-| C | 58 | 0 | 47 | 1 | 45 | 0 | 40 | 0 | 35 | 0 |
+| A | 64 | 0 | 65 | 2 | 65 | 2 | 65 | 2 | 65 | 2 |
+| B | 64 | 0 | 69 | 6 | 65 | 2 | 65 | 2 | 65 | 2 |
+| C | 64 | 0 | 73 | 5 | 65 | 0 | 60 | 0 | 51 | 0 |
 
 ## Real final-round IDs (0-0-3)
 
@@ -210,7 +218,7 @@ First player of each pair. Pasted columns use the game record. Draw scenario: pr
 |---|---|---|---|---|---|---|---|---|
 | 484511 | 1 and 2 | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
 | 484511 | 4 and 3 | 99.9% id-safe | 99.9% id-safe | 99.9% id-safe | 99.9% id-safe | 99.9% id-safe | 99.9% id-safe | yes |
-| 484511 | 6 and 5 | 99.9% id-safe | 99.9% id-safe | 99.9% id-safe | 99.8% id-safe | 99.9% id-safe | 99.9% id-safe | yes |
+| 484511 | 6 and 5 | 99.5% id-safe | 99.3% id-safe | 99.9% id-safe | 99.8% id-safe | 99.9% id-safe | 99.9% id-safe | yes |
 | 493469 | 2 and 5 | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
 | 493469 | 1 and 3 | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
 | 493469 | 4 and 6 | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
@@ -229,16 +237,26 @@ First player of each pair. Pasted columns use the game record. Draw scenario: pr
 | 504989 | 1 and 3 | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
 | 504989 | 5 and 6 | 99.9% id-safe | 100.0% locked (certain) | 99.9% id-safe | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
 | 504989 | 4 and 2 | 99.9% id-safe | 100.0% locked (certain) | 99.9% id-safe | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
+| 479037 | 1 and 3 | 99.9% id-safe | 100.0% locked (certain) | 99.9% id-safe | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
+| 479037 | 2 and 5 | 99.9% id-safe | 100.0% locked (certain) | 99.9% id-safe | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
+| 479037 | 4 and 7 | 99.8% id-safe | 99.8% id-safe | 99.9% id-safe | 99.9% id-safe | 99.9% id-safe | 99.9% id-safe | no (in, out) |
+| 479037 | 6 and 8 | 91.9% id-safe | 91.9% id-safe | 97.9% id-safe | 98.2% id-safe | 99.9% id-safe | 99.9% id-safe | yes |
+| 476076 | 1 and 3 | 99.9% id-safe | 100.0% locked (certain) | 99.9% id-safe | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
+| 476076 | 2 and 4 | 100.0% locked (certain) | 100.0% locked (certain) | 99.9% id-safe | 100.0% locked (certain) | 100.0% locked (certain) | 100.0% locked (certain) | yes |
+| 476076 | 5 and 6 | 97.9% id-safe | 97.9% id-safe | 99.8% id-safe | 99.8% id-safe | 99.9% id-safe | 99.9% id-safe | yes |
+| 476076 | 7 and 8 | 95.7% id-safe | 95.7% id-safe | 97.4% id-safe | 97.4% id-safe | 99.9% id-safe | 99.9% id-safe | yes |
 
 ## Per fixture
 
 | Fixture | Players | Swiss | Cut | Players analyzed | Brier actual, full posted | Brier actual, pasted posted (default variant) |
 |---|---|---|---|---|---|---|
-| 484511 | 52 | 6 | 8 | 13 | 0.0178 | 0.0774 |
+| 484511 | 52 | 6 | 8 | 13 | 0.0193 | 0.0774 |
 | 493469 | 12 | 4 | 8 | 12 | 0.0010 | 0.0006 |
-| 464438 | 26 | 5 | 8 | 13 | 0.0035 | 0.0156 |
-| 484355 | 33 | 6 | 8 | 13 | 0.0266 | 0.0391 |
-| 465966 | 63 | 6 | 8 | 13 | 0.0042 | 0.0002 |
+| 464438 | 26 | 5 | 8 | 13 | 0.0029 | 0.0156 |
+| 484355 | 33 | 6 | 8 | 13 | 0.0161 | 0.0391 |
+| 465966 | 63 | 6 | 8 | 13 | 0.0033 | 0.0002 |
 | 505142 | 64 | 6 | 8 | 13 | 0.0000 | 0.0008 |
-| 504384 | 69 | 7 | 8 | 13 | 0.0208 | 0.0191 |
-| 504989 | 70 | 7 | 8 | 13 | 0.0190 | 0.0524 |
+| 504384 | 69 | 7 | 8 | 13 | 0.0227 | 0.0191 |
+| 504989 | 70 | 7 | 8 | 13 | 0.0170 | 0.0524 |
+| 479037 | 53 | 6 | 8 | 13 | 0.0596 | 0.0688 |
+| 476076 | 51 | 6 | 8 | 13 | 0.0056 | 0.0013 |

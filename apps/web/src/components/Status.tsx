@@ -1,5 +1,5 @@
 import { Lock } from 'lucide-react';
-import type { Status } from '@swu-tcc/core';
+import type { ScenarioStatus } from '@swu-tcc/core';
 import { STATUS_LABEL } from '../format.ts';
 
 const svgProps = {
@@ -15,7 +15,7 @@ const svgProps = {
 };
 
 /** Status icon: lucide `lock` for LOCKED, brand custom icons (docs/brand/icons) for the rest. */
-export function StatusIcon({ status, size = 20 }: { status: Status; size?: number }) {
+export function StatusIcon({ status, size = 20 }: { status: ScenarioStatus; size?: number }) {
   const common = { 'data-status-icon': status, width: size, height: size };
   switch (status) {
     case 'locked':
@@ -44,6 +44,14 @@ export function StatusIcon({ status, size = 20 }: { status: Status; size?: numbe
           <path d="M17 15h4" />
         </svg>
       );
+    case 'lose-and-in':
+      return (
+        <svg {...svgProps} {...common}>
+          <path d="M12 3 19 6v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6Z" />
+          <path d="M12 8v7" />
+          <path d="m9 12 3 3 3-3" />
+        </svg>
+      );
     case 'out':
       return (
         <svg {...svgProps} {...common}>
@@ -57,7 +65,7 @@ export function StatusIcon({ status, size = 20 }: { status: Status; size?: numbe
   }
 }
 
-export function StatusChip({ status }: { status: Status }) {
+export function StatusChip({ status }: { status: ScenarioStatus }) {
   return (
     <span className={`chip st-${status}`}>
       <StatusIcon status={status} size={16} />

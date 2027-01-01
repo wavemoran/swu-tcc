@@ -4,7 +4,7 @@ import { StatusIcon } from './Status.tsx';
 import { SectionLabel } from './ui.tsx';
 
 export function Scenarios({ analysis }: { analysis: Analysis }) {
-  const { scenarios, topCut } = analysis;
+  const { scenarios, topCut, ifTopTablesDraw } = analysis;
   const best = bestScenarioIndex(scenarios);
   return (
     <section aria-labelledby="scen-h" className="block">
@@ -28,6 +28,11 @@ export function Scenarios({ analysis }: { analysis: Analysis }) {
                 <p className="scen-meta tcc-num">
                   {recordString(s.finalRecord)} · {s.finalPoints} PTS
                 </p>
+                {ifTopTablesDraw && s.outcomes.join() === 'draw' && (
+                  <p className="scen-stress" data-testid="if-top-tables-draw">
+                    If the other top {topCut} tables draw: <strong className="tcc-num">{formatPercent(ifTopTablesDraw.probability, ifTopTablesDraw.certainty)}</strong>
+                  </p>
+                )}
               </div>
               <div className="scen-right">
                 <p className="scen-pct tcc-num" aria-label={`${formatPercent(s.probability, s.certainty)} to make top ${topCut}`}>

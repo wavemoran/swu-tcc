@@ -326,7 +326,15 @@ describe('scenarioStatus', () => {
     expect(scenarioStatus(sc(0.95, 'estimated', ['draw']))).toBe('id-safe');
     expect(scenarioStatus(sc(0.95, 'estimated', ['win']))).toBe('win-and-in');
     expect(scenarioStatus(sc(0.5, 'estimated', ['draw']))).toBe('bubble');
+    expect(scenarioStatus(sc(0.5, 'estimated', ['loss']))).toBe('bubble');
     expect(scenarioStatus(sc(0.05, 'estimated', ['win']))).toBe('out');
+  });
+
+  it('a path that includes a loss is LOSE & IN, never WIN & IN or ID SAFE', () => {
+    expect(scenarioStatus(sc(0.99, 'estimated', ['loss']))).toBe('lose-and-in');
+    expect(scenarioStatus(sc(0.99, 'estimated', ['win', 'loss']))).toBe('lose-and-in');
+    expect(scenarioStatus(sc(0.99, 'estimated', ['draw', 'loss']))).toBe('lose-and-in');
+    expect(scenarioStatus(sc(0.92, 'estimated', ['draw', 'loss']), PASTED_ID_SAFE_THRESHOLD)).toBe('bubble');
   });
 
   it('paste mode needs 95% for an estimated ID SAFE; proven results and wins are unaffected', () => {
