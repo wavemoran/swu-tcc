@@ -7,7 +7,7 @@ import type {
   Scenario,
   StandingRow,
 } from './contract.ts';
-import { buildVerdict, PASTED_ID_SAFE_THRESHOLD, scenarioStatus } from './analyze.ts';
+import { buildVerdict, PASTED_ID_SAFE_THRESHOLD, scenarioStatus, topTablesNote } from './analyze.ts';
 import { mulberry32 } from './rng.ts';
 
 /**
@@ -157,6 +157,8 @@ interface PathOut {
   certainty: Scenario['certainty'];
   best: number;
   worst: number;
+  /** Other tables fixed as IDs (the `ifTopTablesDraw` run only). */
+  drawn: number;
 }
 
 class FinalRound {
@@ -209,7 +211,8 @@ class FinalRound {
     this.unplaced = un;
   }
 
-  runPath(outcome: Outcome, variants: PastedVariant[]): PathOut {
+  /** As core's `runPath`: `topDraw` also fixes an ID at every other table inside the cut, and no others. */
+  runPath(outcome: Outcome, variants: PastedVariant[], topDraw = false): PathOut {
     const { f, focus, topCut, rng } = this;
     const n = f.n;
     const S = Int32Array.from(f.pts);
@@ -261,7 +264,7 @@ class FinalRound {
       oppF[q] = o;
     }
     // Other tables: opponents and partners.
-    const pending: Table[] = [];
+    let pending: Table[] = [];
     for (const t of this.tables) {
       if (t.b < 0 || t.a === focus || t.b === focus) continue;
       pending.push(t);
@@ -272,6 +275,26 @@ class FinalRound {
     }
     const F = S[focus]!;
     const safety = new IdSafety(f, S, partner, topCut);
+    let drawn = 0;
+    if (topDraw) {
+      let above = 0;
+      const inside = new Uint8Array(n); // players are indexed by current rank
+      for (let p = 0; p < n; p++) if (f.dropped[p] === 0 && above++ < topCut) inside[p] = 1;
+      // All judged before any result is applied.
+      const able = pending.map((t) => inside[t.a] === 1 && inside[t.b] === 1 && safety.safe(t.a, t.b));
+      for (const [i, t] of pending.entries()) {
+        if (!able[i]) continue;
+        drawn++;
+        for (const p of [t.a, t.b]) {
+          S[p] = S[p]! + DRAW;
+          if (Sgp && Sgc) {
+            Sgp[p] = Sgp[p]! + 3 * DRAW;
+            Sgc[p] = Sgc[p]! + 3;
+          }
+        }
+      }
+      pending = pending.filter((_, i) => !able[i]);
+    }
 
     // Which pending tables matter, and how to enumerate them.
     const rel: number[] = [];
@@ -280,7 +303,7 @@ class FinalRound {
       if (S[t.a]! + WIN >= F || S[t.b]! + WIN >= F) rel.push(i);
     });
     rel.sort((x, y) => Math.max(S[pending[y]!.a]!, S[pending[y]!.b]!) - Math.max(S[pending[x]!.a]!, S[pending[x]!.b]!));
-    const idOk = pending.map((t) => this.idRate > 0 && safety.safe(t.a, t.b));
+    const idOk = pending.map((t) => !topDraw && this.idRate > 0 && safety.safe(t.a, t.b));
     const enumIdx: number[] = [];
     const sampled: number[] = [];
     let leaves = 1;
@@ -512,6 +535,7 @@ class FinalRound {
       certainty: proofIn ? 'certain' : proofOut ? 'impossible' : 'estimated',
       best: Number.isFinite(best) ? best : 1,
       worst,
+      drawn,
     };
   }
 }
@@ -669,6 +693,7 @@ export function analyzePastedAll(
 
   const out = {} as Record<PastedVariant, Analysis>;
   let nextOpponent: Analysis['nextOpponent'] = null;
+  let topDraw: PathOut | null = null;
   let methodKind: Analysis['method']['kind'] = 'exhaustive';
   let samples = 0;
   const perVariant: Record<PastedVariant, Array<{ outcomes: Outcome[]; prob: number; certainty: Scenario['certainty']; best: number; worst: number }>> = { A: [], B: [], C: [] };
@@ -692,6 +717,10 @@ export function analyzePastedAll(
       for (const v of ALL_VARIANTS) perVariant[v].push({ outcomes: [o], prob: r.probs[v], certainty: r.certainty, best: r.best, worst: r.worst });
     }
     samples = 3 * 64;
+    if (perVariant.A.some((r) => r.outcomes[0] === 'draw' && r.certainty === 'estimated')) {
+      const all = fin.runPath('draw', variants, true);
+      if (all.drawn > 0) topDraw = all;
+    }
     if (fin.focusOpp >= 0) nextOpponent = { playerId: f.names[fin.focusOpp]!, name: f.names[fin.focusOpp]!, predicted };
     assumptions.push(
       predicted
@@ -708,6 +737,7 @@ export function analyzePastedAll(
       'Players level on points after the round are ordered with approximate tiebreakers (OMW, OGW as copied; they cannot be recomputed). Exactly where you finish among players on your points is therefore uncertain, and Safe/Locked claims can only be proven from points.',
       'Because tiebreakers are approximate, an estimated intentional draw (ID) needs 95% (not 90%) to count as ID SAFE; 90-95% shows as BUBBLE.',
     );
+    if (topDraw) assumptions.push(topTablesNote(topDraw.drawn, topCut));
   } else {
     methodKind = 'monte-carlo';
     const enumRounds = Math.min(remaining, 2);
@@ -755,6 +785,7 @@ export function analyzePastedAll(
       roundsRemaining: remaining,
       nextOpponent,
       scenarios,
+      ifTopTablesDraw: topDraw ? { probability: topDraw.probs[v], certainty: topDraw.certainty, tables: topDraw.drawn } : null,
       verdict,
       assumptions: [...assumptions, variantNote(v)],
       method: { kind: methodKind, samples, seed },

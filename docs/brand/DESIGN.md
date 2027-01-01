@@ -55,6 +55,7 @@ Statuses differ in lightness as well as hue, and each one **always** appears wit
 | ID SAFE | `#A08CFF` | `#6247E0` | `icons/id-safe.svg` | Drawing the remaining round(s) qualifies (≥ 90%) |
 | BUBBLE | `#FFB547` | `#A15C00` | `icons/bubble.svg` | Tiebreakers / other tables decide |
 | WIN & IN | `#FF7A59` | `#C2410C` | `icons/win-and-in.svg` | A win qualifies, a draw probably doesn't |
+| LOSE & IN | `#A08CFF` | `#6247E0` | `icons/lose-and-in.svg` | Scenario rows only, never a verdict: this path includes a loss and still qualifies (≥ 90%, not proven). Shares the ID SAFE color; LOCKED green stays reserved for proof |
 | OUT | `#807E9C` | `#615F7C` | `icons/out.svg` | Cannot reach the cut |
 
 Status chips: text in the status color on a 12%-alpha fill of the same color, with a 1px border at 40% alpha. Use `color-mix(in srgb, var(--tcc-lock) 12%, transparent)`.
@@ -132,6 +133,7 @@ Clear space is at least ¼ of the mark's width on every side. Minimum size is 24
   - `id-safe.svg`: a shield containing an equals sign (ID SAFE status)
   - `bubble.svg`: a circle sitting on the line (BUBBLE status)
   - `win-and-in.svg`: an arrow breaking up through the line (WIN & IN status)
+  - `lose-and-in.svg`: a shield containing a down arrow (LOSE & IN scenario status)
   - `out.svg`: an arrow below a dashed line (OUT status)
   - `game-record.svg`: three pips for a best-of-3 game score (filled = game won)
   - `pairings.svg`: two facing half-shields (your match / opponent)

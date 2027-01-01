@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { fromMelee } from '../src/index.ts';
-import type { ProxyRound, ProxyTournament, Tournament } from '../src/index.ts';
+import { computeStandings, fromMelee } from '../src/index.ts';
+import type { Match, ProxyRound, ProxyTournament, Tournament } from '../src/index.ts';
 
 const DEFAULT_ID = '484511';
 
@@ -62,6 +62,99 @@ export function fixtureInput(id: string = DEFAULT_ID): { tournament: ProxyTourna
 
 export function fixtureTournament(id: string = DEFAULT_ID): Tournament {
   return fromMelee(fixtureInput(id));
+}
+
+/**
+ * Events transcribed from Melee's tournament page instead of captured raw
+ * (fixtures/events/<id>.json, see fixtures/README.md): every Swiss result, plus
+ * Melee's standings after the last two rounds.
+ */
+export const EVENT_FIXTURES = ['479037', '476076'] as const;
+
+/** Every event with a complete Swiss history, in either format. */
+export const ALL_FIXTURES: readonly string[] = [...FULL_FIXTURES, ...EVENT_FIXTURES];
+
+export interface EventFixture {
+  id: string;
+  name: string;
+  startDate: string;
+  players: number;
+  topCut: number;
+  /** One list per Swiss round of [table, a, b, games "a-b-drawn" or "bye"]. */
+  rounds: Array<Array<[number | null, number, number | null, string]>>;
+  /** Melee's own standings by round number: [player, points, OMW%, TGW%, OGW%]. */
+  standings: Record<string, Array<[number, number, number, number, number]>>;
+}
+
+const isEvent = (id: string): boolean => (EVENT_FIXTURES as readonly string[]).includes(id);
+const eventPid = (n: number): string => String(5000 + n);
+
+export function eventFixture(id: string): EventFixture {
+  return JSON.parse(readFileSync(fileURLToPath(new URL(`../../../fixtures/events/${id}.json`, import.meta.url)), 'utf8'));
+}
+
+function eventTournament(id: string): Tournament {
+  const e = eventFixture(id);
+  const inFinal = new Set(e.rounds.at(-1)!.flatMap((m) => [m[1], m[2]]));
+  return {
+    id,
+    source: 'melee',
+    name: e.name,
+    startDate: e.startDate,
+    playerCount: e.players,
+    swissRounds: e.rounds.length,
+    topCut: e.topCut,
+    // The page does not say who dropped; nobody without a final-round match was still in.
+    players: Array.from({ length: e.players }, (_, i) => ({
+      id: eventPid(i + 1),
+      name: `Player ${String(i + 1).padStart(3, '0')}`,
+      dropped: !inFinal.has(i + 1),
+    })),
+    rounds: e.rounds.map((ms, i) => ({
+      number: i + 1,
+      status: 'completed' as const,
+      matches: ms.map(([table, a, b, games]): Match => {
+        const [aWins, bWins, draws] = games.split('-').map(Number);
+        return {
+          table,
+          a: eventPid(a),
+          b: b === null ? null : eventPid(b),
+          result: games === 'bye' ? { kind: 'bye' } : { kind: 'games', aWins: aWins!, bWins: bWins!, draws: draws! },
+        };
+      }),
+    })),
+    scoring: { win: 3, draw: 1, loss: 0, percentageFloor: 1 / 3 },
+    fetchedAt: null,
+  };
+}
+
+/** Any complete fixture, raw or transcribed. */
+export function loadTournament(id: string): Tournament {
+  return isEvent(id) ? eventTournament(id) : fixtureTournament(id);
+}
+
+/**
+ * Melee's standings rows after `round`, in Melee's row shape. Transcribed events
+ * have them for the last two Swiss rounds only, without match and game records,
+ * so those two columns are computed from the results.
+ */
+export function standingsRows(id: string, round: number): any[] {
+  if (!isEvent(id)) return readJson(`standings-${swissRoundIds(id)[round - 1]}.json`, id).data;
+  const mine = new Map(computeStandings(eventTournament(id), round).map((r) => [r.playerId, r]));
+  const rec = (r: { wins: number; losses: number; draws: number }) => `${r.wins}-${r.losses}-${r.draws}`;
+  return eventFixture(id).standings[round]!.map(([player, points, omw, gw, ogw], i) => {
+    const me = mine.get(eventPid(player))!;
+    return {
+      Rank: i + 1,
+      Team: { ID: Number(me.playerId), Players: [{ DisplayName: me.name }] },
+      Points: points,
+      MatchRecord: rec(me.record),
+      GameRecord: rec(me.games),
+      OpponentMatchWinPercentage: omw / 100,
+      TeamGameWinPercentage: gw / 100,
+      OpponentGameWinPercentage: ogw / 100,
+    };
+  });
 }
 
 /** Fixture truncated to `through` Swiss rounds (later rounds dropped entirely). */

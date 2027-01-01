@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p . && tsc -p tsconfig.test.json",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage && npm run test:perf",
+    "test:perf": "vitest run --config vitest.perf.config.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12"

@@ -1,4 +1,4 @@
-import type { Outcome, Scenario, Status } from '@swu-tcc/core';
+import type { Outcome, Scenario, ScenarioStatus } from '@swu-tcc/core';
 
 /** Extract a Melee tournament id from a pasted link or a bare id. Returns null if unrecognized. */
 export function parseMeleeInput(input: string): string | null {
@@ -40,11 +40,12 @@ export function recordString(r: { wins: number; losses: number; draws: number })
   return `${r.wins}-${r.losses}-${r.draws}`;
 }
 
-export const STATUS_LABEL: Record<Status, string> = {
+export const STATUS_LABEL: Record<ScenarioStatus, string> = {
   locked: 'LOCKED',
   'id-safe': 'ID SAFE',
   bubble: 'BUBBLE',
   'win-and-in': 'WIN & IN',
+  'lose-and-in': 'LOSE & IN',
   out: 'OUT',
 };
 

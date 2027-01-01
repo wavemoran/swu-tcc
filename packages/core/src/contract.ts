@@ -157,6 +157,9 @@ export type Outcome = 'win' | 'draw' | 'loss';
 /** Matches DESIGN.md: LOCKED / ID SAFE / BUBBLE / WIN & IN / OUT. */
 export type Status = 'locked' | 'id-safe' | 'bubble' | 'win-and-in' | 'out';
 
+/** A single result path can also be LOSE & IN: it includes a loss and still makes it. Never a verdict. */
+export type ScenarioStatus = Status | 'lose-and-in';
+
 export interface AnalysisOptions {
   playerId: PlayerId;
   /** Override Tournament.topCut / swissRounds (what-if). */
@@ -187,10 +190,11 @@ export interface Scenario {
   certainty: 'certain' | 'impossible' | 'estimated';
   /**
    * Computed in core by `scenarioStatus`: LOCKED if proven in, OUT if proven
-   * out, else by probability (>= 0.9 is ID SAFE if the path includes a draw,
-   * otherwise WIN & IN; >= 0.1 is BUBBLE; below is OUT). UIs show it, not re-derive it.
+   * out, else by probability (>= 0.9 is LOSE & IN if the path includes a loss,
+   * ID SAFE if it includes a draw, otherwise WIN & IN; >= 0.1 is BUBBLE; below
+   * is OUT). UIs show it, not re-derive it.
    */
-  status: Status;
+  status: ScenarioStatus;
   /** Best and worst final rank seen across enumerated/simulated outcomes. */
   bestRank: number;
   worstRank: number;
@@ -213,6 +217,15 @@ export interface Analysis {
   /** The final-round pairing the player is in (posted or predicted), if known. */
   nextOpponent: { playerId: PlayerId; name: string; predicted: boolean } | null;
   scenarios: Scenario[];
+  /**
+   * Stress test for a final-round ID: the player draws, and so does every other
+   * unfinished table where both players are currently inside the cut and could
+   * draw in on points. The remaining tables play. The draw scenario itself
+   * assumes tables that could draw do so `rivalIdRate` of the time.
+   * null when it adds nothing: not the final round, no draw to take, the draw
+   * is already proven in or out, or no other such table.
+   */
+  ifTopTablesDraw: { probability: number; certainty: Scenario['certainty']; tables: number } | null;
   verdict: {
     status: Status;
     /** Probability for the headline; see `basis` for which scenario it comes from. */
@@ -282,6 +295,6 @@ export type PastedAnalysisOptions = Omit<AnalysisOptions, 'playerId'> & {
  *   computeStandings(t: Tournament, throughRound?: number): StandingRow[]
  *   analyze(t: Tournament, options: AnalysisOptions): Analysis
  *   analyzePasted(input: PastedStandings, options: PastedAnalysisOptions): Analysis
- *   scenarioStatus(s: Scenario): Status   // the single threshold rule
+ *   scenarioStatus(s: Scenario): ScenarioStatus   // the single threshold rule
  *   defaultStructure(playerCount: number): { swissRounds: number; topCut: number }
  */

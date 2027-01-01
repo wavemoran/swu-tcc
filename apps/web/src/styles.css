@@ -105,6 +105,7 @@ input[type="text"]:focus-visible { border-color: var(--tcc-primary); box-shadow:
 .st-id-safe { --st: var(--tcc-idsafe); }
 .st-bubble { --st: var(--tcc-bubble); }
 .st-win-and-in { --st: var(--tcc-mustwin); }
+.st-lose-and-in { --st: var(--tcc-idsafe); }
 .st-out { --st: var(--tcc-out); }
 .chip {
   display: inline-flex; align-items: center; gap: var(--tcc-space-2); padding: 4px 12px; border-radius: var(--tcc-radius-pill);
@@ -144,6 +145,8 @@ input[type="text"]:focus-visible { border-color: var(--tcc-primary); box-shadow:
 .scen-name { font: 600 var(--tcc-text-lg)/1.2 var(--tcc-font-display); }
 .best-tag { font: 500 10px var(--tcc-font-mono); letter-spacing: .12em; color: var(--tcc-primary); }
 .scen-meta { font-size: 12px; color: var(--tcc-text-muted); letter-spacing: .04em; margin-top: 2px; }
+.scen-stress { font-size: 12px; line-height: 1.4; color: var(--tcc-text-muted); margin-top: 4px; }
+.scen-stress strong { color: var(--tcc-text); font-weight: 700; }
 .scen-right { text-align: right; }
 .scen-pct { font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--st); }
 .scen-status { display: inline-flex; align-items: center; gap: 4px; color: var(--st); font: 500 10px/1.4 var(--tcc-font-mono); letter-spacing: .1em; }

@@ -196,6 +196,10 @@ export function mockAnalyze(t: Tournament, options: AnalysisOptions): Analysis {
         ? { playerId: partner.playerId, name: partner.name, predicted: current.playerId !== MOCK_PLAYER_ID }
         : null,
     scenarios,
+    ifTopTablesDraw:
+      roundsRemaining === 1 && idScenario.certainty === 'estimated'
+        ? { probability: idScenario.probability * 0.8, certainty: 'estimated', tables: 3 }
+        : null,
     verdict: {
       status,
       probability: headline.probability,
