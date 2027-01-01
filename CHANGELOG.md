@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.2](https://github.com/wavemoran/swu-tcc/compare/v1.2.1...v1.2.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** bump hono from 5.0.0 to 5.0.5 ([#40](https://github.com/wavemoran/swu-tcc/issues/40)) ([001466a](https://github.com/wavemoran/swu-tcc/commit/001466a9933c83c324da7a449367b37975c52744))
+
 ## [1.2.1](https://github.com/wavemoran/swu-tcc/compare/v1.2.0...v1.2.1) (2026-11-24)
 
 
